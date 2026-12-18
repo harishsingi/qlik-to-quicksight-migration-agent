@@ -1,0 +1,1 @@
+{"band_thresholds":{"high":65,"medium":35},"complexity_weights":{"per_connection":3,"per_expression":4,"per_set_analysis":8,"per_unsupported":15,"per_visual":5},"deploy_dry_run_only":true,"llm_backend":"deterministic","require_human_approval":true,"retire_max_monthly_views":20}

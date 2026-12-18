@@ -1,0 +1,13 @@
+[build-system]
+requires=["setuptools>=68"]
+build-backend="setuptools.build_meta"
+[project]
+name="qlik-to-quicksight-migration-agent"
+version="0.1.0"
+description="AI multi-agent system for Qlik Sense to Amazon QuickSight migration: inventory, assessment, KB-driven mapping, build, parity validation, approval gate"
+requires-python=">=3.10"
+dependencies=[]
+[project.scripts]
+qlik-migration-agent="qlik_migration_agent.cli:main"
+[tool.setuptools.packages.find]
+where=["src"]

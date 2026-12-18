@@ -1,0 +1,106 @@
+# Deployment definition (AWS SAM) for the Qlik -> QuickSight migration
+# agent. This template describes the intended AWS shape. It is NOT
+# deployed from this repo: `sam deploy` has never been run with it, and
+# no live AWS resources exist. Account ids, bucket names and the
+# QuickSight namespace are placeholders to fill in at deploy time.
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Qlik Sense to QuickSight migration agents (definition only)
+
+Parameters:
+  ArtifactBucketName:
+    Type: String
+    Default: qlik-migration-artifacts-PLACEHOLDER
+  BedrockModelId:
+    Type: String
+    Default: anthropic.claude-3-sonnet
+    Description: Used only by the Bedrock LLM client; the local default is the deterministic backend.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 300
+    MemorySize: 512
+    Environment:
+      Variables:
+        ARTIFACT_BUCKET: !Ref ArtifactBucketName
+        LLM_BACKEND: bedrock
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+
+Resources:
+  ArtifactBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref ArtifactBucketName
+      # Layout: kb/ (knowledge base), input/ (Qlik inventory exports),
+      # runs/<execution>/ (artifacts, parity report, approval, deploy plan)
+      VersioningConfiguration:
+        Status: Enabled
+
+  AgentLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/qlik-migration-agents
+      RetentionInDays: 30
+
+  InventoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: qlik-migration-inventory
+      CodeUri: ../src/
+      Handler: qlik_migration_agent.aws_handlers.inventory_handler
+
+  AssessmentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: qlik-migration-assessment
+      CodeUri: ../src/
+      Handler: qlik_migration_agent.aws_handlers.assessment_handler
+
+  MappingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: qlik-migration-mapping
+      CodeUri: ../src/
+      Handler: qlik_migration_agent.aws_handlers.mapping_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: '*'
+
+  BuildFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: qlik-migration-build
+      CodeUri: ../src/
+      Handler: qlik_migration_agent.aws_handlers.build_handler
+
+  ValidationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: qlik-migration-validation
+      CodeUri: ../src/
+      Handler: qlik_migration_agent.aws_handlers.validation_handler
+
+  DeploymentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: qlik-migration-deployment
+      CodeUri: ../src/
+      Handler: qlik_migration_agent.aws_handlers.orchestrator_handler
+      # A real deployment would add quicksight:CreateDataSet /
+      # CreateAnalysis / CreateDashboard here. Deliberately absent:
+      # this system produces a dry-run plan only.
+
+  MigrationStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: qlik-to-quicksight-migration
+      DefinitionUri: state_machine.json
+      Type: STANDARD
+      Logging:
+        Level: ALL
+        IncludeExecutionData: true
+        Destinations:
+          - !Ref AgentLogGroup

@@ -1,0 +1,3 @@
+# stdlib only for the local runner; the AWS deployment definitions
+# (Lambda handlers, Bedrock-style LLM client) are interfaces, not
+# installed dependencies, so a local run needs no network or keys.
